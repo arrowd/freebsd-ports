@@ -1,3 +1,4 @@
+WITH_DEBUG=	yes
 PORTNAME=	libunwind
 PORTVERSION=	g20261130
 CATEGORIES=	devel
@@ -19,6 +20,7 @@ USES=		autoreconf compiler:c11 cpe libtool pkgconfig
 
 CONFIGURE_ARGS=	--disable-cxx-exceptions \
 		--disable-unwind-header \
+		--enable-debug \
 		ac_cv_path_LATEX2MAN=${TRUE} \
 		${CONFIGURE_ARGS_${ARCH}}
 CONFIGURE_ARGS_armv7=	ac_cv_search__Unwind_Resume="-lgcc_s -lgcc"
