@@ -1,4 +1,4 @@
---- src/dwarf/Gparser.c.orig	2026-12-03 15:36:28 UTC
+--- src/dwarf/Gparser.c.orig	2026-12-10 14:09:18 UTC
 +++ src/dwarf/Gparser.c
 @@ -867,11 +867,13 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
    dwarf_loc_t cfa_loc;
@@ -39,7 +39,7 @@
        /* the returned location better be a memory location... */
        if (DWARF_IS_REG_LOC (cfa_loc))
          return -UNW_EBADFRAME;
-@@ -961,8 +967,10 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
+@@ -965,8 +971,10 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
            /* The dwarf standard requires the current CFA to be pushed on the */
            /* stack before DW_CFA_expression evaluation. */
            if ((ret = eval_location_expr (c, cfa, rs->reg.where[i], addr,
@@ -51,7 +51,7 @@
            break;
  
          case DWARF_WHERE_VAL_EXPR:
-@@ -971,8 +979,10 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
+@@ -975,8 +983,10 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
            /* The dwarf standard requires the current CFA to be pushed on the */
            /* stack before DW_CFA_val_expression evaluation. */
            if ((ret = eval_location_expr (c, cfa, rs->reg.where[i], addr,
@@ -63,7 +63,7 @@
            new_loc[i] = DWARF_VAL_LOC (c, DWARF_GET_LOC (new_loc[i]));
            break;
          }
-@@ -984,19 +994,23 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
+@@ -988,19 +998,23 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
    /* DWARF spec says undefined return address location means end of stack. */
    if (DWARF_IS_NULL_LOC (c->loc[rs->ret_addr_column]))
      {
@@ -88,7 +88,7 @@
      c->ip = ip;
    }
    ret = (c->ip != 0) ? 1 : 0;
-@@ -1004,7 +1018,7 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
+@@ -1008,7 +1022,7 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
    /* XXX: check for ip to be code_aligned */
    if (c->ip == prev_ip && c->cfa == prev_cfa)
      {
@@ -97,7 +97,7 @@
                 __FUNCTION__, (long) c->ip);
        return -UNW_EBADFRAME;
      }
-@@ -1012,6 +1026,7 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
+@@ -1016,6 +1030,7 @@ apply_reg_state (struct dwarf_cursor *c, struct dwarf_
    if (c->stash_frames)
      tdep_stash_frame (c, rs);
  
@@ -105,7 +105,7 @@
    return ret;
  }
  
-@@ -1024,6 +1039,8 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
+@@ -1028,6 +1043,8 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
    int ret = 0;
    intrmask_t saved_mask;
  
@@ -114,7 +114,7 @@
    if ((cache = get_rs_cache(c->as, &saved_mask)) &&
        (rs = rs_lookup(cache, c)))
      {
-@@ -1031,6 +1048,7 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
+@@ -1035,6 +1052,7 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
        unsigned short index = (unsigned short) (rs - cache->buckets);
        c->use_prev_instr = cache->links[index].use_prev_instr;
        memcpy (&sr->rs_current, rs, sizeof (*rs));
@@ -122,7 +122,7 @@
      }
    else
      {
-@@ -1046,6 +1064,7 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
+@@ -1050,6 +1068,7 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
        assert (!cache);
  
        ret = fetch_proc_info (c, c->ip);
@@ -130,7 +130,7 @@
        int next_use_prev_instr = c->use_prev_instr;
        if (ret >= 0)
  	{
-@@ -1061,6 +1080,7 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
+@@ -1065,6 +1084,7 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
  	  next_use_prev_instr = ! dci->signal_frame;
  #endif
  	  ret = create_state_record_for (c, sr, c->ip);
@@ -138,7 +138,7 @@
  	}
        put_unwind_info (c, &c->pi);
        c->use_prev_instr = next_use_prev_instr;
-@@ -1108,6 +1128,7 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
+@@ -1112,6 +1132,7 @@ find_reg_state (struct dwarf_cursor *c, dwarf_state_re
  	}
        put_rs_cache (c->as, cache, &saved_mask);
      }
