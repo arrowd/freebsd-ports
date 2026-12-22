@@ -12,7 +12,8 @@ LICENSE=	MIT
 LICENSE_FILE=	${WRKSRC}/LICENSE.txt
 
 BUILD_DEPENDS=	dotnet>=${DOTNET_VER}:lang/dotnet
-LIB_DEPENDS=	libunwind.so.11:devel/libunwind-devel
+LIB_DEPENDS=	libicuuc.so:devel/icu \
+		libunwind.so.11:devel/libunwind-devel
 RUN_DEPENDS=	dotnet:lang/dotnet-host \
 		terminfo-db>0:misc/terminfo-db \
 		${LOCALBASE}/lib/powershell/libpsl-native.so:shells/libpowershell-native \

@@ -21,7 +21,7 @@ USES=		cpe gl localbase:ldflags pathfix sdl
 CPE_VENDOR=	abuse
 CPE_PRODUCT=	abuse-sdl
 USE_CXXSTD=	c++14
-USE_GL=		gl
+USE_GL=		gl glu
 USE_SDL=	mixer sdl
 
 GNU_CONFIGURE=	yes

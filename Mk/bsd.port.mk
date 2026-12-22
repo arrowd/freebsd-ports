@@ -1476,13 +1476,15 @@ IGNORE=	has an unknown flavor '${FLAVOR}', possible flavors: ${FLAVORS}
 .    endif
 
 .    if !empty(FLAVORS) && empty(FLAVOR)
-FLAVOR=	${FLAVORS:[1]}
+FLAVOR=			${FLAVORS:[1]}
 .    endif
 
 # Reorder FLAVORS so the default is first if set by the port.
 .    if empty(_FLAVOR) && !empty(FLAVORS) && !empty(FLAVOR)
 FLAVORS:=	${FLAVOR} ${FLAVORS:N${FLAVOR}}
 .    endif
+
+PROVIDING_FLAVOR?=	${FLAVORS:[1]}
 
 .    if !empty(FLAVOR) && !defined(_DID_FLAVORS_HELPERS)
 _DID_FLAVORS_HELPERS=	yes
@@ -2606,6 +2608,8 @@ PKGREPOSITORY?=		${PACKAGES}/${PKGREPOSITORYSUBDIR}
 
 # The "latest version" link -- ${PKGNAME} minus everthing after the last '-'
 PKGLATESTREPOSITORY?=	${PACKAGES}/Latest
+PKGPROVIDESDIR?=	${PACKAGES}/provides
+PKGSHLIBSDIR?=	${PACKAGES}/shlibs
 PKGBASE?=			${PKGNAMEPREFIX}${PORTNAME}${PKGNAMESUFFIX}
 PKGLATESTFILE=		${PKGLATESTREPOSITORY}/${PKGBASE}${PKG_SUFX}
 .    if ${PKG_COMPRESSION_FORMAT} == txz
@@ -2614,9 +2618,13 @@ PKGOLDLATESTFILE=		${PKGLATESTREPOSITORY}/${PKGBASE}.${PKG_COMPRESSION_FORMAT}
 # have a bootstrap which handles the pkg extension.
 PKGOLDSIGFILE=			${PKGLATESTREPOSITORY}/${PKGBASE}.${PKG_COMPRESSION_FORMAT}.sig
 .    endif
+.    if !empty(FLAVORS)
+PROVIDING_FLAVOR?=	${FLAVORS:[1]}
+.    endif
 
 
 _PKGS=	${PKGBASE}
+PORTS_FEATURES+=	AUTO_LIB_DEPENDS
 PORTS_FEATURES+=	SUBPACKAGES
 .    if defined(SUBPACKAGES)
 .      if ${SUBPACKAGES:Mmain}
@@ -3474,6 +3482,8 @@ do-test:
 .    if defined(_HAVE_PACKAGES)
 _EXTRA_PACKAGE_TARGET_DEP+= ${PKGFILE}
 _PORTS_DIRECTORIES+=	${PKGREPOSITORY}
+_PORTS_DIRECTORIES+=	${PKGPROVIDESDIR}
+_PORTS_DIRECTORIES+=	${PKGSHLIBSDIR}
 
 .      if ${PKGORIGIN} == "ports-mgmt/pkg" || ${PKGORIGIN} == "ports-mgmt/pkg-devel"
 _EXTRA_PACKAGE_TARGET_DEP+=	${PKGLATESTREPOSITORY}
@@ -3509,6 +3519,66 @@ _EXTRA_PACKAGE_TARGET_DEP+=	${WRKDIR_PKGFILE${_SP.${sp}}}
 ${PKGFILE${_SP.${sp}}}: ${WRKDIR_PKGFILE${_SP.${sp}}}
 	@${LN} -f ${WRKDIR_PKGFILE${_SP.${sp}}} ${PKGFILE${_SP.${sp}}} 2>/dev/null \
 		|| ${CP} -f ${WRKDIR_PKGFILE${_SP.${sp}}} ${PKGFILE${_SP.${sp}}}
+.if empty(FLAVOR) || (${FLAVOR} == ${PROVIDING_FLAVOR})
+	@_pkgfile="${PKGFILE${_SP.${sp}}}"; \
+	for _p in $$(${PKG_QUERY} -F $${_pkgfile} '%y' 2>/dev/null); do \
+		if [ ! -L "${PKGPROVIDESDIR}/$${_p}" ]; then \
+			${INSTALL} -l rs $${_pkgfile} ${PKGPROVIDESDIR}/$${_p}; \
+		else \
+			echo -n "===> ZZZ ${PKGPROVIDESDIR}/$${_p} is already provided by "; \
+			readlink ${PKGPROVIDESDIR}/$${_p}; \
+			if [ $$(basename $$(readlink ${PKGPROVIDESDIR}/$${_p})) = $$(basename $${_pkgfile}) ]; then \
+				echo "===> same package, ok"; \
+			else \
+				false; \
+			fi \
+		fi \
+	done; \
+	_should_fail=no; \
+	for _p in $$(${PKG_QUERY} -F $${_pkgfile} '%b' 2>/dev/null); do \
+		_should_provide=yes; \
+		for _s in ${SKIP_SHLIB_PROVIDES_IN_FAVOR:C/:.*//} ; do \
+			case "$${_p}" in \
+				$${_s}) _should_provide=no; \
+					break; \
+					;; \
+			esac; \
+		done; \
+		if [ -L "${PKGSHLIBSDIR}/$${_p}" ]; then \
+			if [ $$(basename $$(readlink ${PKGSHLIBSDIR}/$${_p})) = "removeme" ]; then \
+				rm ${PKGSHLIBSDIR}/$${_p}; \
+			fi \
+		fi; \
+		if [ ! -L "${PKGSHLIBSDIR}/$${_p}" ]; then \
+			if [ $$_should_provide = yes ]; then \
+				echo "===> ${PKGSHLIBSDIR}/$${_p} does not exist, installing"; \
+				${INSTALL} -l rs $${_pkgfile} ${PKGSHLIBSDIR}/$${_p}; \
+			fi; \
+		else \
+			echo -n "===> ZZZ ${PKGSHLIBSDIR}/$${_p} is already provided by "; \
+			readlink ${PKGSHLIBSDIR}/$${_p}; \
+			if [ $$(basename $$(readlink ${PKGSHLIBSDIR}/$${_p})) = $$(basename $${_pkgfile}) ]; then \
+				echo "===> same package, ok"; \
+				if [ $$_should_provide = no ]; then \
+					echo "should not provide in favor of other, removing"; \
+					rm ${PKGSHLIBSDIR}/$${_p}; \
+					${INSTALL} -l rs removeme ${PKGSHLIBSDIR}/$${_p}; \
+				fi; \
+			else \
+				if [ $$_should_provide = yes ]; then \
+					echo "===> and not by the same package"; \
+					_should_fail=yes; \
+				else \
+					echo "===> skipping $${_p} in favor of ${SKIP_SHLIB_PROVIDES_IN_FAVOR:C/.*://}"; \
+				fi; \
+			fi; \
+		fi; \
+	done; \
+	if [ $$_should_fail = yes ]; then false; fi
+.else
+	@echo "===> not a providing flavor, skip";
+	@echo "TODO: cleanup"
+.endif
 
 _EXTRA_PACKAGE_TARGET_DEP+=	${PKGFILE${_SP.${sp}}}
 .      endif
@@ -4378,9 +4448,6 @@ PACKAGE-DEPENDS-LIST?= \
 .    for sp in ${_PKGS}
 ACTUAL-PACKAGE-DEPENDS${_SP.${sp}}?= \
 	depfiles="" ; \
-	for lib in ${LIB_DEPENDS${_SP.${sp}}:C/\:.*//}; do \
-		depfiles="$$depfiles `${SETENV} LIB_DIRS="${LIB_DIRS}" LOCALBASE="${LOCALBASE}" ${SH} ${SCRIPTSDIR}/find-lib.sh $${lib}`" ; \
-	done ; \
 	for self in ${SELF_DEPENDS${_SP.${sp}}}; do \
 		if [ "$$self" = "main" ]; then \
 			printf "\"%s\": {origin: \"%s\", version: \"%s\"}\n" ${PKGBASE} ${PKGORIGIN} ${PKGVERSION}; \
@@ -4903,6 +4970,12 @@ check-orphans: check-plist
 stage-qa:
 	@${ECHO_MSG} "====> Running Q/A tests (stage-qa)"
 	@${SETENV} ${QA_ENV} ${SH} ${SCRIPTSDIR}/qa.sh
+.      for _port in ${SKIP_SHLIB_PROVIDES_IN_FAVOR:C/.*://}
+.        if !exists(${PORTSDIR}/${_port})
+	@${ECHO_CMD} "The port skips providing shlibs in favor of ${_port}, but it doesn't exist"
+	@false
+.        endif
+.      endfor
 .      if !defined(DEVELOPER)
 	@${ECHO_MSG} "/!\\ To run stage-qa automatically add DEVELOPER=yes to your environment /!\\"
 .      endif
